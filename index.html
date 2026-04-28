@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>2026 Tamil Nadu Election Projection</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --panel2: #161d2e;
+    --border: rgba(255,255,255,0.07);
+    --dmk: #2563eb; --dmk-light: #60a5fa; --dmk-solid: #1d4ed8;
+    --aiadmk: #f97316; --aiadmk-light: #fdba74; --aiadmk-solid: #ea580c;
+    --others: #6b7280; --tossup: #dc2626; --gold: #f59e0b;
+    --text: #f1f5f9; --muted: #94a3b8;
+    --green-solid: #16a34a; --green-likely: #4ade80; --orange-lean: #fdba74;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--text); overflow:hidden; }
+
+  /* ── deck & slides ── */
+  #deck { width:100vw; height:100vh; position:relative; overflow:hidden; }
+  .slide {
+    position:absolute; inset:0;
+    display:flex; flex-direction:column;
+    padding: clamp(14px,4vw,52px) clamp(14px,5vw,64px) 76px;
+    opacity:0; pointer-events:none;
+    transform:translateX(60px);
+    transition:opacity .42s ease, transform .42s ease;
+    overflow-y:auto; overflow-x:hidden;
+  }
+  .slide.active  { opacity:1; pointer-events:all; transform:translateX(0); }
+  .slide.exit    { opacity:0; transform:translateX(-60px); }
+
+  /* bg grid */
+  .slide::before {
+    content:''; position:fixed; inset:0;
+    background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);
+    background-size:40px 40px; pointer-events:none; z-index:0;
+  }
+
+  /* glows */
+  .glow { position:fixed; width:50vw; height:50vw; border-radius:50%; filter:blur(100px); pointer-events:none; opacity:.12; z-index:0; }
+  .glow-b { background:var(--dmk);    top:-15vw;   right:-10vw; }
+  .glow-a { background:var(--aiadmk); bottom:-15vw; left:-10vw; }
+  .glow-g { background:var(--gold);   bottom:-15vw; right:-10vw; opacity:.08; }
+
+  /* progress */
+  #progress { position:fixed; top:0; left:0; height:3px; background:linear-gradient(90deg,var(--gold),#f97316); transition:width .4s ease; z-index:200; }
+
+  /* nav */
+  #nav {
+    position:fixed; bottom:16px; left:50%; transform:translateX(-50%);
+    display:flex; align-items:center; gap:10px;
+    background:rgba(17,24,39,.92); border:1px solid rgba(255,255,255,.1);
+    border-radius:50px; padding:9px 18px; z-index:100;
+    backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+  }
+  .nav-btn { background:none; border:1px solid rgba(255,255,255,.15); border-radius:50%; width:32px; height:32px; color:var(--text); font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:background .2s; }
+  .nav-btn:hover { background:rgba(255,255,255,.1); }
+  .nav-btn:disabled { opacity:.3; cursor:not-allowed; }
+  .nav-dots { display:flex; gap:6px; align-items:center; }
+  .nav-dot { width:7px; height:7px; border-radius:50%; background:rgba(255,255,255,.2); cursor:pointer; border:none; transition:all .3s; padding:0; }
+  .nav-dot.active { background:var(--gold); width:20px; border-radius:4px; }
+  .nav-counter { font-size:11px; color:var(--muted); min-width:32px; text-align:center; }
+
+  /* shared */
+  .slide-header { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:clamp(12px,2.5vh,28px); position:relative; z-index:1; flex-wrap:wrap; }
+  .slide-num { font-size:clamp(9px,1.8vw,12px); letter-spacing:4px; text-transform:uppercase; color:var(--gold); margin-bottom:5px; }
+  .slide-title { font-family:'Playfair Display',serif; font-size:clamp(18px,4.2vw,32px); font-weight:900; line-height:1.1; }
+  .slide-title span { background:linear-gradient(135deg,var(--gold),#f97316); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+  .badge { background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.3); border-radius:8px; padding:7px 13px; font-size:clamp(9px,1.6vw,12px); color:var(--gold); font-weight:600; letter-spacing:1px; text-transform:uppercase; white-space:nowrap; align-self:flex-start; }
+  .watermark { position:absolute; bottom:76px; right:14px; font-size:9px; color:rgba(255,255,255,.1); letter-spacing:2px; text-transform:uppercase; z-index:1; }
+
+  /* insight */
+  .insight-row { display:flex; gap:8px; flex-wrap:wrap; position:relative; z-index:1; }
+  .insight-box { flex:1; min-width:80px; padding:10px 12px; border-radius:9px; background:var(--panel2); border-left:3px solid; }
+  .insight-box.dmk     { border-color:var(--dmk); }
+  .insight-box.aiadmk  { border-color:var(--aiadmk); }
+  .insight-box.neutral { border-color:var(--gold); }
+  .insight-num { font-family:'Playfair Display',serif; font-size:clamp(18px,3.5vw,28px); font-weight:700; line-height:1; margin-bottom:3px; }
+  .insight-box.dmk     .insight-num { color:var(--dmk-light); }
+  .insight-box.aiadmk  .insight-num { color:var(--aiadmk-light); }
+  .insight-box.neutral .insight-num { color:var(--gold); }
+  .insight-label { font-size:clamp(9px,1.5vw,11px); color:var(--muted); line-height:1.3; }
+
+  /* ── SLIDE 0 COVER ── */
+  .cover-tag { font-size:clamp(9px,1.8vw,12px); letter-spacing:5px; text-transform:uppercase; color:var(--gold); margin-bottom:12px; border-left:3px solid var(--gold); padding-left:11px; position:relative; z-index:1; }
+  .cover-title { font-family:'Playfair Display',serif; font-size:clamp(36px,10vw,72px); font-weight:900; line-height:1.0; margin-bottom:10px; position:relative; z-index:1; }
+  .cover-sub { font-size:clamp(13px,2.4vw,20px); color:var(--muted); margin-bottom:22px; position:relative; z-index:1; }
+  .cover-divider { height:2px; width:60px; background:linear-gradient(90deg,var(--gold),transparent); margin-bottom:22px; position:relative; z-index:1; }
+  .cover-stats { display:flex; gap:clamp(14px,3.5vw,36px); flex-wrap:wrap; position:relative; z-index:1; }
+  .cover-stat-num { font-family:'Playfair Display',serif; font-size:clamp(24px,5.5vw,42px); font-weight:900; line-height:1; }
+  .cover-stat-label { font-size:clamp(9px,1.6vw,12px); color:var(--muted); margin-top:3px; }
+  .cover-bars { position:absolute; right:clamp(14px,4vw,60px); bottom:76px; display:flex; gap:9px; align-items:flex-end; height:clamp(100px,20vh,240px); opacity:.35; z-index:0; }
+  .cover-bar { width:clamp(24px,3.5vw,50px); border-radius:6px 6px 0 0; }
+
+  /* ── PIE SLIDE ── */
+  .pie-layout { display:flex; flex-direction:column; gap:14px; flex:1; position:relative; z-index:1; }
+  @media(min-width:600px){ .pie-layout{ flex-direction:row; align-items:center; gap:32px; } }
+  .pie-canvas-wrap { width:clamp(160px,36vw,300px); height:clamp(160px,36vw,300px); flex-shrink:0; margin:0 auto; }
+  .pie-legend { display:flex; flex-direction:column; gap:7px; flex:1; }
+  .legend-item { display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:9px; background:var(--panel2); border:1px solid var(--border); }
+  .legend-dot { width:11px; height:11px; border-radius:3px; flex-shrink:0; }
+  .legend-info { flex:1; min-width:0; }
+  .legend-label { font-size:clamp(10px,1.9vw,13px); color:var(--muted); }
+  .legend-seats { font-size:clamp(9px,1.5vw,11px); color:rgba(148,163,184,.6); }
+  .legend-pct { font-family:'Playfair Display',serif; font-size:clamp(15px,2.8vw,20px); font-weight:700; flex-shrink:0; }
+
+  /* ── BAR SLIDE ── */
+  .bar-layout { display:flex; flex-direction:column; gap:clamp(12px,2vh,22px); flex:1; position:relative; z-index:1; }
+  .bar-item { display:flex; align-items:center; gap:clamp(8px,1.8vw,18px); }
+  .bar-label { width:clamp(78px,16vw,150px); text-align:right; font-size:clamp(11px,2vw,14px); font-weight:600; flex-shrink:0; }
+  .bar-track { flex:1; height:clamp(32px,5.5vh,50px); background:rgba(255,255,255,.04); border-radius:7px; overflow:visible; position:relative; }
+  .bar-fill { height:100%; border-radius:7px; display:flex; align-items:center; justify-content:flex-end; padding-right:9px; font-family:'Playfair Display',serif; font-size:clamp(13px,2.5vw,19px); font-weight:700; color:white; transition:width 1.5s cubic-bezier(.25,1,.5,1); width:0%; }
+  .majority-line { position:absolute; top:-7px; bottom:-7px; width:2px; background:#ef4444; z-index:10; }
+  .majority-line::after { content:'118'; position:absolute; top:-19px; left:50%; transform:translateX(-50%); font-size:9px; color:#ef4444; font-weight:700; white-space:nowrap; }
+
+  /* ── STACKED SLIDE ── */
+  .stacked-layout { flex:1; position:relative; z-index:1; min-height:0; }
+
+  /* ── TABLE SLIDE ── */
+  .table-wrap { flex:1; position:relative; z-index:1; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  table { width:100%; border-collapse:collapse; min-width:300px; }
+  thead th { padding:clamp(7px,1.5vw,13px) clamp(6px,1.5vw,18px); text-align:center; font-size:clamp(8px,1.4vw,11px); font-weight:600; letter-spacing:1.5px; text-transform:uppercase; color:var(--gold); background:rgba(245,158,11,.08); border-bottom:1px solid rgba(245,158,11,.2); }
+  thead th:first-child { text-align:left; }
+  tbody tr { border-bottom:1px solid var(--border); }
+  tbody td { padding:clamp(9px,1.8vw,16px) clamp(6px,1.5vw,18px); text-align:center; font-size:clamp(12px,2vw,15px); }
+  tbody td:first-child { text-align:left; font-weight:600; }
+  .alliance-badge { display:inline-flex; align-items:center; gap:7px; }
+  .alliance-dot { width:8px; height:8px; border-radius:2px; flex-shrink:0; }
+  .total-row td { font-family:'Playfair Display',serif; font-size:clamp(13px,2.2vw,17px); font-weight:700; color:var(--gold); background:rgba(245,158,11,.06); border-top:2px solid rgba(245,158,11,.3); }
+  .cell-solid  { color:var(--green-solid);  font-weight:700; }
+  .cell-likely { color:var(--green-likely);  font-weight:600; }
+  .cell-lean   { color:var(--orange-lean);   font-weight:600; }
+  .cell-total  { font-family:'Playfair Display',serif; font-size:clamp(14px,2.5vw,18px); font-weight:700; }
+  .cell-dmk    { color:var(--dmk-light); }
+  .cell-aiadmk { color:var(--aiadmk-light); }
+  .cell-others { color:#9ca3af; }
+  .cell-tossup { color:#fca5a5; }
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div id="deck">
+  <div class="glow glow-b"></div>
+  <div class="glow glow-a"></div>
+  <div class="glow glow-g"></div>
+
+  <!-- SLIDE 0 – COVER -->
+  <div class="slide active" id="slide-0">
+    <div class="cover-tag">Election Projection · Tamil Nadu</div>
+    <div class="cover-title">2026<br><span style="color:var(--gold)">Assembly</span><br>Election</div>
+    <div class="cover-sub">Full seat breakdown &amp; alliance analysis</div>
+    <div class="cover-divider"></div>
+    <div class="cover-stats">
+      <div>
+        <div class="cover-stat-num" style="color:var(--gold)">234</div>
+        <div class="cover-stat-label">Total Seats</div>
+      </div>
+      <div style="width:1px;background:var(--border);align-self:stretch"></div>
+      <div>
+        <div class="cover-stat-num" style="color:var(--dmk-light)">120</div>
+        <div class="cover-stat-label">DMK+ Projected</div>
+      </div>
+      <div style="width:1px;background:var(--border);align-self:stretch"></div>
+      <div>
+        <div class="cover-stat-num" style="color:var(--aiadmk-light)">90</div>
+        <div class="cover-stat-label">AIADMK+ Projected</div>
+      </div>
+      <div style="width:1px;background:var(--border);align-self:stretch"></div>
+      <div>
+        <div class="cover-stat-num" style="color:#ef4444">118</div>
+        <div class="cover-stat-label">Majority Mark</div>
+      </div>
+    </div>
+    <div class="cover-bars">
+      <div class="cover-bar" style="height:58%;background:linear-gradient(180deg,var(--aiadmk-light),var(--aiadmk-solid))"></div>
+      <div class="cover-bar" style="height:100%;background:linear-gradient(180deg,var(--dmk-light),var(--dmk-solid))"></div>
+      <div class="cover-bar" style="height:5%;background:linear-gradient(180deg,#9ca3af,#6b7280)"></div>
+    </div>
+    <div class="watermark">2026 Tamil Nadu Election Projection</div>
+  </div>
+
+  <!-- SLIDE 1 – PIE -->
+  <div class="slide" id="slide-1">
+    <div class="slide-header">
+      <div><div class="slide-num">Chart 01 of 04</div><div class="slide-title">Overall Seat<br><span>Composition</span></div></div>
+      <div class="badge">234 Seats</div>
+    </div>
+    <div class="pie-layout">
+      <div class="pie-canvas-wrap"><canvas id="pieChart"></canvas></div>
+      <div class="pie-legend">
+        <div class="legend-item">
+          <div class="legend-dot" style="background:var(--aiadmk)"></div>
+          <div class="legend-info"><div class="legend-label">AIADMK+ Favored</div><div class="legend-seats">90 seats</div></div>
+          <div class="legend-pct" style="color:var(--aiadmk)">38.5%</div>
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:var(--green-solid)"></div>
+          <div class="legend-info"><div class="legend-label">Solid DMK+</div><div class="legend-seats">75 safe seats</div></div>
+          <div class="legend-pct" style="color:var(--green-solid)">32.1%</div>
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:var(--green-likely)"></div>
+          <div class="legend-info"><div class="legend-label">Likely / Lean DMK+</div><div class="legend-seats">45 seats</div></div>
+          <div class="legend-pct" style="color:var(--green-likely)">19.2%</div>
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:var(--tossup)"></div>
+          <div class="legend-info"><div class="legend-label">Toss-up</div><div class="legend-seats">17 contested</div></div>
+          <div class="legend-pct" style="color:var(--tossup)">7.3%</div>
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:var(--others)"></div>
+          <div class="legend-info"><div class="legend-label">Others Favored</div><div class="legend-seats">7 seats (TVK/NTK)</div></div>
+          <div class="legend-pct" style="color:var(--others)">3.0%</div>
+        </div>
+      </div>
+    </div>
+    <div class="watermark">2026 Tamil Nadu Election Projection</div>
+  </div>
+
+  <!-- SLIDE 2 – DISTANCE TO MAJORITY -->
+  <div class="slide" id="slide-2">
+    <div class="slide-header">
+      <div><div class="slide-num">Chart 02 of 04</div><div class="slide-title">Distance to the<br><span>Majority Mark</span></div></div>
+      <div class="badge">Majority: 118</div>
+    </div>
+    <div class="bar-layout">
+      <div class="bar-item">
+        <div class="bar-label" style="color:var(--dmk-light)">DMK+</div>
+        <div class="bar-track">
+          <div class="bar-fill" id="bar-dmk" style="background:linear-gradient(90deg,var(--dmk-solid),var(--dmk-light))"><span>120</span></div>
+          <div class="majority-line" id="maj-line-dmk"></div>
+        </div>
+      </div>
+      <div class="bar-item">
+        <div class="bar-label" style="color:var(--aiadmk-light)">AIADMK+</div>
+        <div class="bar-track">
+          <div class="bar-fill" id="bar-aiadmk" style="background:linear-gradient(90deg,var(--aiadmk-solid),var(--aiadmk-light))"><span>90</span></div>
+          <div class="majority-line" id="maj-line-aiadmk"></div>
+        </div>
+      </div>
+      <div class="bar-item">
+        <div class="bar-label" style="color:#9ca3af">Others</div>
+        <div class="bar-track">
+          <div class="bar-fill" id="bar-others" style="background:linear-gradient(90deg,#4b5563,#9ca3af)"><span>7</span></div>
+          <div class="majority-line" id="maj-line-others"></div>
+        </div>
+      </div>
+      <div class="insight-row">
+        <div class="insight-box dmk"><div class="insight-num">+2</div><div class="insight-label">DMK+ above majority</div></div>
+        <div class="insight-box aiadmk"><div class="insight-num">-28</div><div class="insight-label">AIADMK+ below majority</div></div>
+        <div class="insight-box neutral"><div class="insight-num">17</div><div class="insight-label">Toss-up seats</div></div>
+      </div>
+    </div>
+    <div class="watermark">2026 Tamil Nadu Election Projection</div>
+  </div>
+
+  <!-- SLIDE 3 – STACKED BAR -->
+  <div class="slide" id="slide-3">
+    <div class="slide-header">
+      <div><div class="slide-num">Chart 03 of 04</div><div class="slide-title">Seat Breakdown<br><span>by Alliance</span></div></div>
+      <div class="badge">2026 Tamil Nadu</div>
+    </div>
+    <div class="stacked-layout"><canvas id="stackedChart"></canvas></div>
+    <div class="insight-row" style="margin-top:10px;flex-wrap:wrap;">
+      <div class="insight-box dmk"><div class="insight-num">75</div><div class="insight-label">DMK+ Solid</div></div>
+      <div class="insight-box dmk"><div class="insight-num">30</div><div class="insight-label">DMK+ Likely</div></div>
+      <div class="insight-box dmk"><div class="insight-num">15</div><div class="insight-label">DMK+ Lean</div></div>
+      <div class="insight-box aiadmk"><div class="insight-num">45</div><div class="insight-label">AIADMK+ Solid</div></div>
+      <div class="insight-box aiadmk"><div class="insight-num">25</div><div class="insight-label">AIADMK+ Likely</div></div>
+      <div class="insight-box aiadmk"><div class="insight-num">20</div><div class="insight-label">AIADMK+ Lean</div></div>
+    </div>
+    <div class="watermark">2026 Tamil Nadu Election Projection</div>
+  </div>
+
+  <!-- SLIDE 4 – TABLE -->
+  <div class="slide" id="slide-4">
+    <div class="slide-header">
+      <div><div class="slide-num">Chart 04 of 04</div><div class="slide-title">Projection<br><span>Summary Table</span></div></div>
+      <div class="badge">2026 Tamil Nadu</div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Alliance</th><th>Solid</th><th>Likely</th><th>Lean</th><th>Total</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><div class="alliance-badge"><div class="alliance-dot" style="background:var(--dmk)"></div><span class="cell-dmk">DMK+</span></div></td>
+            <td><span class="cell-solid">75</span></td><td><span class="cell-likely">30</span></td><td><span class="cell-lean">15</span></td><td><span class="cell-total cell-dmk">120</span></td>
+          </tr>
+          <tr>
+            <td><div class="alliance-badge"><div class="alliance-dot" style="background:var(--aiadmk)"></div><span class="cell-aiadmk">AIADMK+</span></div></td>
+            <td><span class="cell-solid">45</span></td><td><span class="cell-likely">25</span></td><td><span class="cell-lean">20</span></td><td><span class="cell-total cell-aiadmk">90</span></td>
+          </tr>
+          <tr>
+            <td><div class="alliance-badge"><div class="alliance-dot" style="background:var(--others)"></div><span class="cell-others">TVK/NTK</span></div></td>
+            <td><span style="color:#6b7280;font-weight:700">0</span></td><td><span class="cell-likely" style="color:#9ca3af">2</span></td><td><span class="cell-lean">5</span></td><td><span class="cell-total cell-others">7</span></td>
+          </tr>
+          <tr>
+            <td><div class="alliance-badge"><div class="alliance-dot" style="background:var(--tossup)"></div><span class="cell-tossup">Toss-up</span></div></td>
+            <td style="color:var(--muted)">—</td><td style="color:var(--muted)">—</td><td style="color:var(--muted)">—</td><td><span class="cell-total cell-tossup">17</span></td>
+          </tr>
+          <tr class="total-row"><td>Total</td><td></td><td></td><td></td><td>234</td></tr>
+        </tbody>
+      </table>
+      <div class="insight-row" style="margin-top:14px;">
+        <div class="insight-box dmk"><div class="insight-num">120</div><div class="insight-label">DMK+ — crosses majority of 118</div></div>
+        <div class="insight-box aiadmk"><div class="insight-num">90</div><div class="insight-label">AIADMK+ — 28 short</div></div>
+        <div class="insight-box neutral"><div class="insight-num">17</div><div class="insight-label">Toss-up seats</div></div>
+      </div>
+    </div>
+    <div class="watermark">2026 Tamil Nadu Election Projection</div>
+  </div>
+</div>
+
+<div id="nav">
+  <button class="nav-btn" id="prevBtn" onclick="changeSlide(-1)" disabled>&#8592;</button>
+  <div class="nav-dots" id="navDots"></div>
+  <div class="nav-counter" id="navCounter">1 / 5</div>
+  <button class="nav-btn" id="nextBtn" onclick="changeSlide(1)">&#8594;</button>
+</div>
+
+<script>
+const TOTAL = 5;
+let cur = 0, busy = false;
+
+// Build dots
+const dotsEl = document.getElementById('navDots');
+for (let i = 0; i < TOTAL; i++) {
+  const d = document.createElement('button');
+  d.className = 'nav-dot' + (i===0?' active':'');
+  d.onclick = () => goTo(i);
+  dotsEl.appendChild(d);
+}
+
+function updateNav() {
+  document.getElementById('navCounter').textContent = `${cur+1} / ${TOTAL}`;
+  document.getElementById('prevBtn').disabled = cur===0;
+  document.getElementById('nextBtn').disabled = cur===TOTAL-1;
+  document.querySelectorAll('.nav-dot').forEach((d,i)=>d.classList.toggle('active',i===cur));
+  document.getElementById('progress').style.width = `${((cur+1)/TOTAL)*100}%`;
+}
+
+function goTo(idx) {
+  if (busy || idx===cur) return;
+  busy = true;
+  const prev = document.getElementById(`slide-${cur}`);
+  prev.classList.add('exit'); prev.classList.remove('active');
+  setTimeout(()=>prev.classList.remove('exit'), 450);
+  cur = idx;
+  document.getElementById(`slide-${cur}`).classList.add('active');
+  updateNav();
+  if (cur===1 && !pieInited)     initPie();
+  if (cur===2 && !barInited)     initBars();
+  if (cur===3 && !stackedInited) initStacked();
+  setTimeout(()=>busy=false, 450);
+}
+
+function changeSlide(d) { goTo(Math.max(0,Math.min(TOTAL-1,cur+d))); }
+
+// Keyboard
+document.addEventListener('keydown', e=>{
+  if (e.key==='ArrowRight'||e.key==='ArrowDown') changeSlide(1);
+  if (e.key==='ArrowLeft' ||e.key==='ArrowUp')   changeSlide(-1);
+});
+
+// Touch swipe
+let tx=0;
+document.addEventListener('touchstart', e=>tx=e.touches[0].clientX, {passive:true});
+document.addEventListener('touchend', e=>{ const dx=e.changedTouches[0].clientX-tx; if(Math.abs(dx)>48) changeSlide(dx<0?1:-1); }, {passive:true});
+
+updateNav();
+
+/* PIE */
+let pieInited=false;
+function initPie(){
+  pieInited=true;
+  new Chart(document.getElementById('pieChart').getContext('2d'),{
+    type:'doughnut',
+    data:{
+      labels:['AIADMK+ Favored','Solid DMK+','Likely/Lean DMK+','Toss-up','Others Favored'],
+      datasets:[{data:[90,75,45,17,7],backgroundColor:['#f97316','#16a34a','#4ade80','#dc2626','#6b7280'],borderColor:'#0a0e1a',borderWidth:3,hoverOffset:10}]
+    },
+    options:{
+      cutout:'56%',
+      animation:{animateRotate:true,duration:1200},
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          callbacks:{label:c=>` ${c.label}: ${c.raw} seats (${((c.raw/234)*100).toFixed(1)}%)`},
+          backgroundColor:'#111827',borderColor:'rgba(255,255,255,.1)',borderWidth:1,titleColor:'#f59e0b',bodyColor:'#f1f5f9',padding:10
+        }
+      }
+    }
+  });
+}
+
+/* BARS */
+let barInited=false;
+function initBars(){
+  barInited=true;
+  const max=140, majPct=(118/max)*100+'%';
+  [{id:'bar-dmk',val:120,line:'maj-line-dmk',d:150},{id:'bar-aiadmk',val:90,line:'maj-line-aiadmk',d:320},{id:'bar-others',val:7,line:'maj-line-others',d:490}]
+    .forEach(({id,val,line,d})=>{
+      setTimeout(()=>{
+        document.getElementById(id).style.width=(val/max*100)+'%';
+        document.getElementById(line).style.left=majPct;
+      },d);
+    });
+}
+
+/* STACKED */
+let stackedInited=false;
+function initStacked(){
+  stackedInited=true;
+  const mob=window.innerWidth<540;
+  new Chart(document.getElementById('stackedChart').getContext('2d'),{
+    type:'bar',
+    data:{
+      labels: mob?['DMK+','AIADMK+','Others']:['DMK+','AIADMK+','Others (TVK/NTK)'],
+      datasets:[
+        {label:'Solid (Safe)',      data:[75,45,0], backgroundColor:'#16a34a'},
+        {label:'Likely (Favored)',  data:[30,25,2], backgroundColor:'#4ade80'},
+        {label:'Lean (Competitive)',data:[15,20,5], backgroundColor:'#fdba74'},
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{
+        x:{stacked:true, grid:{color:'rgba(255,255,255,.05)'}, ticks:{color:'#94a3b8',font:{family:'DM Sans',size:mob?10:13,weight:'600'}}},
+        y:{stacked:true, max:140, grid:{color:'rgba(255,255,255,.05)'}, ticks:{color:'#94a3b8',font:{family:'DM Sans',size:mob?9:11}}}
+      },
+      plugins:{
+        legend:{labels:{color:'#94a3b8',font:{family:'DM Sans',size:mob?10:12},boxWidth:11,boxHeight:11},position:'top'},
+        tooltip:{backgroundColor:'#111827',borderColor:'rgba(255,255,255,.1)',borderWidth:1,titleColor:'#f59e0b',bodyColor:'#f1f5f9',padding:10}
+      },
+      animation:{duration:1200}
+    },
+    plugins:[{
+      id:'mLine',
+      afterDraw(chart){
+        const {ctx:c,scales}=chart;
+        const y=scales.y.getPixelForValue(118);
+        c.save();
+        c.strokeStyle='#ef4444'; c.lineWidth=2; c.setLineDash([5,4]);
+        c.beginPath(); c.moveTo(chart.chartArea.left,y); c.lineTo(chart.chartArea.right,y); c.stroke();
+        c.fillStyle='#ef4444'; c.font=`bold ${mob?9:11}px DM Sans`;
+        c.fillText(mob?'Majority (118)':'Majority Mark (118)', chart.chartArea.right-(mob?82:120), y-5);
+        c.restore();
+      }
+    }]
+  });
+}
+</script>
+</body>
+</html>
